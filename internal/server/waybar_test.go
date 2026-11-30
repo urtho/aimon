@@ -261,6 +261,30 @@ func TestFormatWaybarCreditsAndErrors(t *testing.T) {
 	}
 }
 
+func TestFormatWaybarCreditThresholds(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	th := func() map[string]any { return map[string]any{"warn_below": 20.0, "crit_below": 5.0} }
+	got := formatWaybar([]model.Status{
+		{Provider: "openrouter", Label: "OK", Kind: model.KindCredit, OK: true, Balance: fptr(104.7), Unit: "USD", Extra: th()},
+		{Provider: "openrouter", Label: "Warn", Kind: model.KindCredit, OK: true, Balance: fptr(6.1), Unit: "USD", Extra: th()},
+		{Provider: "openrouter", Label: "Crit", Kind: model.KindCredit, OK: true, Balance: fptr(4.9), Unit: "USD", Extra: th()},
+		{Provider: "deepseek", Label: "None", Kind: model.KindCredit, OK: true, Balance: fptr(0.1), Unit: "USD"},
+	}, nil, now)
+	want := []string{waybarClassOK, waybarClassWarn, waybarClassCritical, waybarClassOK}
+	for i, m := range got.Monitors {
+		if m.Class != want[i] {
+			t.Fatalf("%s class = %q, want %q", m.Label, m.Class, want[i])
+		}
+	}
+	if got.Class != waybarClassCritical {
+		t.Fatalf("aggregate class = %q", got.Class)
+	}
+	if !strings.Contains(got.Text, `<span color="#ffcc66">OR2 $6.10</span>`) ||
+		!strings.Contains(got.Text, `<span color="#ff5555">OR3 $4.90</span>`) {
+		t.Fatalf("text = %q", got.Text)
+	}
+}
+
 func TestFilterStatuses(t *testing.T) {
 	list := []model.Status{
 		{Provider: "claude", Label: "Claude (Max)", Kind: model.KindSubscription},

@@ -96,12 +96,14 @@ var waybarClassRank = map[string]int{
 
 // Pango colors for Waybar `markup: pango`. Match ~/.config/waybar/style.css.
 var waybarPaceColor = map[string]string{
-	model.PaceBelow:    "#7dffb3",
-	model.PaceAt:       "#ffcc66",
-	model.PaceOver:     "#ff5555",
-	waybarClassAuth:    "#ffcc66",
-	waybarClassError:   "#ff5555",
-	waybarColorNeutral: "#ffffff",
+	model.PaceBelow:     "#7dffb3",
+	model.PaceAt:        "#ffcc66",
+	model.PaceOver:      "#ff5555",
+	waybarClassAuth:     "#ffcc66",
+	waybarClassError:    "#ff5555",
+	waybarClassWarn:     "#ffcc66",
+	waybarClassCritical: "#ff5555",
+	waybarColorNeutral:  "#ffffff",
 }
 
 var waybarIcons = map[string]string{
@@ -355,10 +357,47 @@ func monitorClass(s model.Status, now time.Time) string {
 	if !s.OK {
 		return waybarClassError
 	}
+	if c, ok := creditClass(s); ok {
+		return c
+	}
 	if p, ok := barPace(s, now); ok {
 		return p
 	}
 	return waybarClassOK
+}
+
+// creditClass applies a credit monitor's warn_below / crit_below (carried in
+// Extra) to its balance, the same rule as the dashboard's credit table: under
+// crit_below is critical, under warn_below is warn. A monitor without a
+// balance or without thresholds reports ok=false and keeps its default class.
+func creditClass(s model.Status) (string, bool) {
+	if s.Kind != model.KindCredit || s.Balance == nil {
+		return "", false
+	}
+	warn, crit := extraFloat(s.Extra, "warn_below"), extraFloat(s.Extra, "crit_below")
+	if warn <= 0 && crit <= 0 {
+		return "", false
+	}
+	bal := *s.Balance
+	switch {
+	case crit > 0 && bal < crit:
+		return waybarClassCritical, true
+	case warn > 0 && bal < warn:
+		return waybarClassWarn, true
+	}
+	return waybarClassOK, true
+}
+
+func extraFloat(m map[string]any, key string) float64 {
+	switch v := m[key].(type) {
+	case float64:
+		return v
+	case int:
+		return float64(v)
+	case int64:
+		return float64(v)
+	}
+	return 0
 }
 
 func barPace(s model.Status, now time.Time) (string, bool) {
