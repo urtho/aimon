@@ -76,6 +76,13 @@ monitors:
     # bearer_token: "${OPENAI_ACCESS_TOKEN}"
     # account_id: "${OPENAI_ACCOUNT_ID}"    # optional workspace override
 
+  # Google Antigravity (agy CLI): its token lives in the OS keyring, so a host
+  # relay runs `agy usage --json` (nodely-dev GET /api/v1/agy-usage, every
+  # 5 min); aimon turns its 5h / weekly buckets into windows.
+  - provider: antigravity
+    label: "Antigravity"
+    # usage_url: "http://127.0.0.1:8791/api/v1/agy-usage"
+
   # --- Prepaid credit balances (fully supported) ---------------------------
   - provider: openrouter
     label: "OpenRouter"

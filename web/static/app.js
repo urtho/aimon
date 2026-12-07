@@ -10,6 +10,7 @@
     claude:     { icon: "C",  c1: "#d97757", c2: "#c0623f" },
     openai:     { icon: "AI", c1: "#10a37f", c2: "#34d399" },
     xai:        { icon: "𝕏",  c1: "#cbd5e1", c2: "#7c8aa3" },
+    antigravity: { icon: "AG", c1: "#8ab4f8", c2: "#4c6fb3" },
   };
 
   const cardsEl = document.getElementById("cards");

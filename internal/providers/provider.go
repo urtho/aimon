@@ -83,6 +83,8 @@ func build(m config.Monitor, oauthMgr *oauth.Manager) (Provider, error) {
 		return newOpenAI(m, oauthMgr), nil
 	case "xai", "x.ai", "grok":
 		return newXAI(m, oauthMgr), nil
+	case "antigravity", "agy":
+		return newAntigravity(m), nil
 	default:
 		return nil, fmt.Errorf("unknown provider %q", m.Provider)
 	}

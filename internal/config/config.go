@@ -34,7 +34,7 @@ type Config struct {
 // Monitor describes one account to poll. Only the fields relevant to the chosen
 // provider are read; the rest may be left empty.
 type Monitor struct {
-	Provider string `yaml:"provider"` // deepseek | openrouter | anthropic | elevenlabs | serper | wallet | claude | openai | xai
+	Provider string `yaml:"provider"` // deepseek | openrouter | anthropic | elevenlabs | serper | wallet | claude | openai | xai | antigravity
 	Label    string `yaml:"label"`    // display name / account id (unique per provider)
 	Enabled  *bool  `yaml:"enabled"`  // defaults to true when omitted
 

@@ -26,6 +26,7 @@ A small, self-hosted Go web app that watches your **AI credit balances** and
 | **Claude Pro/Max** | Subscription connection (usage best-effort) | OAuth — connect in UI | 🔶 OAuth verified, usage best-effort |
 | **OpenAI / Codex** | Subscription quota windows (% left + resets) | OAuth — connect in UI (or `token_file`/`bearer_token`) | 🔶 Internal usage endpoint, best-effort |
 | **Grok** | Weekly subscription pool (same meter as Grok Build `/usage`) | OAuth — connect in UI (or `token_file`/`bearer_token`) | ✅ |
+| **Antigravity** | Google Antigravity (`agy` CLI): 5-hour and weekly windows per model group (Gemini, Claude/GPT) | `usage_url` of a host relay that runs `agy usage --json` (the token is in the OS keyring) | ✅ |
 
 > **Anthropic** has no public *prepaid balance* API
 > ([open request](https://github.com/anthropics/anthropic-sdk-python/issues/505)),
@@ -64,6 +65,12 @@ A small, self-hosted Go web app that watches your **AI credit balances** and
 > stored and auto-refreshed. Alternatively point `token_file` at
 > `~/.grok/auth.json` (kept live by `grok login`), or supply a static
 > `bearer_token`. An `XAI_API_KEY` only reports API-key status, not this meter.
+>
+> **Antigravity** keeps its Google token in the OS keyring, out of reach of the
+> container. A relay on the host runs `agy usage --json` and serves
+> `{ok, at_utc, error, groups: [{name, buckets: [{id, window, remaining_fraction,
+> reset_time}]}]}`; `usage_url` points at it (default
+> `http://127.0.0.1:8791/api/v1/agy-usage`). A read older than 20 minutes is an error.
 
 ---
 

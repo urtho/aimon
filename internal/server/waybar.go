@@ -107,12 +107,13 @@ var waybarPaceColor = map[string]string{
 }
 
 var waybarIcons = map[string]string{
-	"claude":     "C",
-	"openai":     "AI",
-	"xai":        "X",
-	"deepseek":   "DS",
-	"openrouter": "OR",
-	"anthropic":  "AN",
+	"claude":      "C",
+	"openai":      "AI",
+	"xai":         "X",
+	"antigravity": "AG",
+	"deepseek":    "DS",
+	"openrouter":  "OR",
+	"anthropic":   "AN",
 }
 
 // GET /api/waybar — Waybar custom-module JSON for the latest snapshots.
