@@ -21,8 +21,10 @@ import (
 //	 "groups": [{"name": "Gemini Models", "buckets": [{"id": "gemini-5h",
 //	   "window": "5h", "remaining_fraction": 0.8, "reset_time": "..."}]}]}
 //
-// Each group (Gemini, Claude and GPT) has its own 5-hour and weekly window;
-// every bucket becomes one span ("5h Gemini", "1w Claude/GPT").
+// Each group (Gemini, Claude and GPT) has its own 5-hour and weekly window.
+// Only the Gemini group is monitored (operator 2026-12-10: "monitor only
+// Gemini, ignore Claude/GPT"); each of its buckets becomes one span
+// ("5h Gemini", "1w Gemini").
 type antigravity struct {
 	label string
 	url   string
@@ -95,6 +97,9 @@ func statusFromAgyRelay(st model.Status, r agyRelay, now time.Time) (model.Statu
 	var spans []model.Span
 	for _, g := range r.Groups {
 		suffix := agyGroupName(g.Name)
+		if suffix != "Gemini" {
+			continue
+		}
 		for _, b := range g.Buckets {
 			if b.Remaining == nil {
 				continue
