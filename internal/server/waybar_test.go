@@ -157,7 +157,9 @@ func TestFormatWaybarValueColors(t *testing.T) {
 		{"short over, long below", []model.Span{session(40), week(10)}, "C 60%/90%", red + "60%" + end + slash + green + "90%" + end},
 		{"100% is green", []model.Span{session(0), week(50)}, "C 100%/50%", green + "100%" + end + slash + amber + "50%" + end},
 		{"100% with no reset known is green", []model.Span{{Name: "5h", Duration: 5 * 3600}, week(50)}, "C 100%/50%", green + "100%" + end + slash + amber + "50%" + end},
-		{"0% is red though pace is at", []model.Span{session(10), weekNearlyOver}, "C 90%/0%", green + "90%" + end + slash + red + "0%" + end},
+		{"drained long window shows one red 0%", []model.Span{session(10), weekNearlyOver}, "C 0%", red + "0%" + end},
+		{"fresh session does not hide a drained week", []model.Span{session(0), week(100)}, "C 0%", red + "0%" + end},
+		{"drained session shows one red 0%", []model.Span{session(100), week(10)}, "C 0%", red + "0%" + end},
 		{"no pace stays uncolored", []model.Span{{Name: "5h", Used: 30, Duration: 5 * 3600}, week(50)}, "C 70%/50%", "70%" + slash + amber + "50%" + end},
 		{"long window only", []model.Span{week(50)}, "C 50%", amber + "50%" + end},
 		{"short window only", []model.Span{session(10)}, "C 90%", green + "90%" + end},
@@ -175,6 +177,23 @@ func TestFormatWaybarValueColors(t *testing.T) {
 		if want := `<span color="#ffffff">C </span>` + tc.want; got.Text != want {
 			t.Errorf("%s: text = %q, want %q", tc.name, got.Text, want)
 		}
+	}
+}
+
+func TestFormatWaybarDrainedKeepsWindows(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	got := formatWaybar([]model.Status{{
+		Provider: "claude", Label: "Claude", Kind: model.KindSubscription, OK: true, Spans: []model.Span{
+			{Name: "5h", Used: 0, ResetAt: now.Add(4 * time.Hour).Unix(), Duration: 5 * 3600},
+			{Name: "1w", Used: 100, ResetAt: now.Add(72 * time.Hour).Unix(), Duration: 7 * 24 * 3600},
+		},
+	}}, nil, now)
+	m := got.Monitors[0]
+	if m.Text != "C 0%" {
+		t.Errorf("text = %q, want %q", m.Text, "C 0%")
+	}
+	if len(m.Windows) != 2 || m.Windows[0].Left != 100 || m.Windows[1].Left != 0 {
+		t.Errorf("windows = %+v, want short 100 and long 0", m.Windows)
 	}
 }
 

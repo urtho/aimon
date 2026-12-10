@@ -225,7 +225,8 @@ func formatWaybar(list []model.Status, icons map[string]string, now time.Time) w
 			icon = providerIcon(st.Provider)
 		}
 		vals := subscriptionValues(st, pct, now)
-		text := compactText(st, icon, vals)
+		shown := barShown(vals)
+		text := compactText(st, icon, shown)
 		detail := monitorDetail(st, now)
 		pace, _ := barPace(st, now)
 		if st.Kind == model.KindSubscription && pct != nil && *pct == 100 && st.OK && !st.NeedsAuth {
@@ -252,7 +253,7 @@ func formatWaybar(list []model.Status, icons map[string]string, now time.Time) w
 			UpdatedAt:  st.UpdatedAt,
 		}
 		out.Monitors = append(out.Monitors, wm)
-		texts = append(texts, compactMarkup(text, icon, vals, cls))
+		texts = append(texts, compactMarkup(text, icon, shown, cls))
 		details = append(details, detail)
 		if waybarClassRank[cls] > waybarClassRank[class] {
 			class = cls
@@ -452,6 +453,18 @@ func subscriptionValues(s model.Status, pct *int, now time.Time) []barValue {
 		out = append(out, barValue{*pct, valueClass(*pct, ""), "balance", waybarWindow{}})
 	}
 	return out
+}
+
+// barShown is what the bar text shows: a drained window (0% left) blocks the
+// subscription whatever the other window holds, so it collapses to one red
+// 0% instead of "100%/0%". Windows (gadgets) keep every value.
+func barShown(vals []barValue) []barValue {
+	for _, v := range vals {
+		if v.pct == 0 {
+			return []barValue{v}
+		}
+	}
+	return vals
 }
 
 func windowsOf(vals []barValue) []waybarWindow {
