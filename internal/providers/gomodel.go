@@ -41,7 +41,8 @@ import (
 // (provider/model, e.g. a vLLM server), merged across gateways, with the
 // label buckets under each. The seat is the model of the latest attempt that
 // has not failed (a failover moves it), else the resolved model; a request not
-// routed yet has none and counts under gmNoSeat.
+// routed yet has none and counts under gmNoSeat. Within a seat a key's labels
+// are joined ("a+b") so the rows add up to the seat's running count.
 type gomodel struct {
 	label    string
 	gateways []config.Gateway
@@ -231,10 +232,11 @@ func (g *gomodel) fetchGateway(ctx context.Context, gw config.Gateway) gmGateway
 			res.seats[name] = s
 		}
 		s.running++
-		for _, b := range gmBuckets(r, keys) {
+		bs := gmBuckets(r, keys)
+		for _, b := range bs {
 			res.byBucket[b]++
-			s.byBucket[b]++
 		}
+		s.byBucket[strings.Join(bs, "+")]++
 	}
 	return res
 }

@@ -214,7 +214,7 @@ func TestGomodelLabelsPerSeat(t *testing.T) {
 	got := seatCounts(t, st)
 	want := map[string]map[string]int{
 		"gpu-a/big-model":       {"=running": 3, "alpha": 2, "unlabeled: shared-key": 1},
-		"gpu-b/small-model":     {"=running": 1, "beta": 1, "ops": 1},
+		"gpu-b/small-model":     {"=running": 1, "beta+ops": 1},
 		"hosted/fallback-model": {"=running": 1, "unlabeled: gamma-app": 1},
 		gmNoSeat:                {"=running": 1, "alpha": 1},
 	}

@@ -77,8 +77,9 @@ A small, self-hosted Go web app that watches your **AI credit balances** and
 > `extra.seats` groups the same requests by the physical model serving them
 > (`[{seat, provider, running, labels: [{label, running, unlabeled}]}]`, busiest
 > first): the model of the latest attempt that has not failed, else the resolved
-> model; a request not routed yet counts under `routing`. `extra.labels` keeps
-> the totals per label.
+> model; a request not routed yet counts under `routing`. Within a seat a key's
+> labels are joined (`a+b`), so its rows add up to its `running`. `extra.labels`
+> keeps the totals per label (a two-label key counts under both).
 >
 > **Antigravity** keeps its Google token in the OS keyring, out of reach of the
 > container. A relay on the host runs `agy usage --json` and serves
