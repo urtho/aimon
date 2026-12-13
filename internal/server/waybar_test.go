@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -364,6 +365,9 @@ func TestHandleWaybar(t *testing.T) {
 	if ct := w.Header().Get("Content-Type"); ct != "application/json" {
 		t.Fatalf("Content-Type %q", ct)
 	}
+	if cl := w.Header().Get("Content-Length"); cl != strconv.Itoa(w.Body.Len()) {
+		t.Fatalf("Content-Length %q, body %d bytes", cl, w.Body.Len())
+	}
 	if w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("Cache-Control %q", w.Header().Get("Cache-Control"))
 	}
@@ -523,5 +527,43 @@ func TestFilterStatusesHidesLoadUnlessAsked(t *testing.T) {
 	}
 	if got := filterStatuses(list, "", "", "load"); len(got) != 1 || got[0].Provider != "gomodel" {
 		t.Fatalf("kind=load = %+v, want gomodel", got)
+	}
+}
+
+// The feed listener may face another host: it serves the waybar feed and
+// /healthz only, never the dashboard, history, stream or OAuth routes.
+func TestFeedHandlerReadOnly(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "aimon.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	cfg := &config.Config{PollInterval: time.Hour}
+	srv, err := New(cfg, db, poller.New(db, cfg.PollInterval, nil, nil, log), oauth.New(db), nil, "test", log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := srv.FeedHandler()
+	for _, c := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/api/waybar?kind=credit", http.StatusOK},
+		{http.MethodGet, "/healthz", http.StatusOK},
+		{http.MethodGet, "/", http.StatusNotFound},
+		{http.MethodGet, "/api/status", http.StatusNotFound},
+		{http.MethodGet, "/api/history", http.StatusNotFound},
+		{http.MethodGet, "/api/stream", http.StatusNotFound},
+		{http.MethodGet, "/oauth/start", http.StatusNotFound},
+		{http.MethodPost, "/oauth/disconnect", http.StatusNotFound},
+		{http.MethodPost, "/oauth/complete", http.StatusNotFound},
+		{http.MethodPost, "/api/waybar", http.StatusMethodNotAllowed},
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(c.method, c.path, nil))
+		if w.Code != c.want {
+			t.Errorf("%s %s = %d, want %d", c.method, c.path, w.Code, c.want)
+		}
 	}
 }

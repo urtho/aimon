@@ -32,6 +32,8 @@ services:
       AIMON_LOG: ${AIMON_LOG:-info}
       AIMON_LISTEN: "127.0.0.1:8080"
       AIMON_OAUTH_LISTEN: "127.0.0.1:1455"
+      # Optional read-only feed for a monitoring agent (set in .env; empty = off).
+      AIMON_FEED_LISTEN: ${AIMON_FEED_LISTEN:-}
       AIMON_DATABASE: "/data/aimon.db"
 
     # Secrets referenced as ${...} inside config.yaml come from .env.

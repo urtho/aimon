@@ -63,11 +63,22 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /oauth/start", s.handleOAuthStart)
 	mux.HandleFunc("POST /oauth/complete", s.handleOAuthComplete)
 	mux.HandleFunc("POST /oauth/disconnect", s.handleOAuthDisconnect)
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain")
-		_, _ = w.Write([]byte("ok"))
-	})
+	mux.HandleFunc("GET /healthz", handleHealthz)
 
+	return s.withLogging(mux)
+}
+
+func handleHealthz(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain")
+	_, _ = w.Write([]byte("ok"))
+}
+
+// FeedHandler serves only the read-only feeds, for the optional feed_listen
+// address: no dashboard, no history, no OAuth routes. Everything else is 404.
+func (s *Server) FeedHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/waybar", s.handleWaybar)
+	mux.HandleFunc("GET /healthz", handleHealthz)
 	return s.withLogging(mux)
 }
 

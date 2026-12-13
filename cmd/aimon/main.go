@@ -126,6 +126,15 @@ func main() {
 		oauthSrv = startHTTP("oauth-loopback", cfg.OAuthListen, srv.LoopbackHandler(), false)
 		log.Info("openai oauth callback", "url", "http://localhost:1455/auth/callback")
 	}
+	var feedSrv *http.Server
+	if cfg.FeedListen != "" {
+		feedSrv = &http.Server{
+			Handler:           srv.FeedHandler(),
+			ReadHeaderTimeout: 10 * time.Second,
+			BaseContext:       func(net.Listener) context.Context { return ctx },
+		}
+		go serveFeed(ctx, feedSrv, cfg.FeedListen, log)
+	}
 
 	<-ctx.Done()
 	log.Info("shutdown signal received")
@@ -140,7 +149,39 @@ func main() {
 			log.Error("oauth loopback shutdown", "err", err)
 		}
 	}
+	if feedSrv != nil {
+		if err := feedSrv.Shutdown(shutCtx); err != nil {
+			log.Error("feed shutdown", "err", err)
+		}
+	}
 	log.Info("bye")
+}
+
+// serveFeed binds the read-only feed listener and serves it. The address may
+// belong to an interface that comes up after aimon (a VPN address at boot),
+// so a failed bind is retried instead of stopping the dashboard.
+func serveFeed(ctx context.Context, srv *http.Server, addr string, log *slog.Logger) {
+	const retry = 15 * time.Second
+	var lc net.ListenConfig
+	for warned := false; ; {
+		ln, err := lc.Listen(ctx, "tcp", addr)
+		if err == nil {
+			log.Info("listening", "name", "feed", "addr", addr)
+			if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+				log.Error("feed listener", "addr", addr, "err", err)
+			}
+			return
+		}
+		if !warned {
+			log.Warn("feed listener cannot bind yet, retrying", "addr", addr, "every", retry, "err", err)
+			warned = true
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(retry):
+		}
+	}
 }
 
 // runHealthcheck performs a one-shot GET and maps the result to an exit code.

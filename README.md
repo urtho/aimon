@@ -125,6 +125,7 @@ database: "./data/aimon.db"      # AIMON_DATABASE env overrides this (compose us
 poll_interval: 60s               # min 10s
 # public_url: "http://localhost:8080"   # only needed for browser-redirect OAuth
 # oauth_listen: ":1455"                 # Codex/OpenAI loopback; "off" to disable
+# feed_listen: "10.0.0.5:8092"          # read-only feed for a monitoring agent; off by default
 
 monitors:
   - provider: claude
@@ -238,6 +239,16 @@ config.yaml ─▶ providers ─▶ poller (every 60s, concurrent)
 | `POST` | `/oauth/disconnect` | forget a stored token |
 | `GET` | `/healthz` | liveness |
 | `GET` | `http://localhost:1455/auth/callback` | OpenAI/Codex OAuth loopback (separate listener) |
+
+**Feed listener (optional).** `feed_listen` (or `AIMON_FEED_LISTEN`) opens a second
+address that serves only `GET /api/waybar` and `GET /healthz`: no dashboard, no
+history and no OAuth routes, so a monitoring agent on another host can read the
+credit states without reaching the dashboard. It has no login of its own: bind it
+to an interface only that agent can reach. If the address does not exist yet
+(a VPN interface at boot), aimon retries the bind every 15 s. Alerting reads
+`/api/waybar?kind=credit`: each entry's `class` is `critical` under `crit_below`
+(the dashboard's red row), `warn` under `warn_below`, `error` when the poll
+fails, else `ok`; `updated_at` is the last poll.
 
 `/api/waybar` is the latest snapshot already formatted for a [Waybar](https://github.com/Alexays/Waybar) `custom` module (`return-type: json`). Optional query filters (`provider`, `label`, `kind`) take comma-separated, case-insensitive values — e.g. `?kind=subscription` or `?provider=claude,xai,openai`.
 

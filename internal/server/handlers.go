@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -13,9 +14,17 @@ import (
 )
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
+	// Encode first so the reply carries a Content-Length instead of chunked
+	// encoding: plain HTTP readers (monitoring agents) then get a bare body.
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(v); err != nil {
+		http.Error(w, "encode: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
 	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
+	_, _ = w.Write(buf.Bytes())
 }
 
 // GET /api/status — latest snapshot of every monitor.

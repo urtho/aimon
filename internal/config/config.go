@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -27,6 +28,10 @@ type Config struct {
 	// redirect (http://localhost:1455/auth/callback). Defaults to ":1455".
 	// Set to "off" (or AIMON_OAUTH_LISTEN=off) to disable the listener.
 	OAuthListen string `yaml:"oauth_listen"`
+	// FeedListen is an optional second bind address that serves only the
+	// read-only feeds (GET /api/waybar, GET /healthz), e.g. for a monitoring
+	// agent on another host. Empty (the default) or "off" disables it.
+	FeedListen string `yaml:"feed_listen"`
 	// Monitors is the flat list of accounts to watch.
 	Monitors []Monitor `yaml:"monitors"`
 }
@@ -129,6 +134,12 @@ func Load(path string) (*Config, error) {
 	}
 	if v := os.Getenv("AIMON_OAUTH_LISTEN"); v != "" {
 		c.OAuthListen = v
+	}
+	if v := os.Getenv("AIMON_FEED_LISTEN"); v != "" {
+		c.FeedListen = v
+	}
+	if strings.EqualFold(c.FeedListen, "off") {
+		c.FeedListen = ""
 	}
 
 	if c.Listen == "" {
