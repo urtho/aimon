@@ -340,6 +340,44 @@
     }));
   }
 
+  // Seats (physical models) with the labels running on each: a heading row
+  // (count, model) and the label rows under it. The heading names the model
+  // without its provider prefix; the title holds the full name.
+  function renderSeats(r, seats) {
+    if (!seats || !seats.length) return renderLabels(r, []);
+    r.spans.hidden = false;
+    r.spans.replaceChildren(...seats.flatMap((seat) => {
+      const head = document.createElement("div");
+      head.className = "span-row seat-row";
+      head.title = seat.seat + (seat.provider ? " (provider " + seat.provider + ")" : "");
+      const n = document.createElement("span");
+      n.className = "span-pct";
+      n.textContent = seat.running;
+      const name = document.createElement("span");
+      name.className = "span-name";
+      const slash = seat.seat.indexOf("/");
+      name.textContent = slash > 0 ? seat.seat.slice(slash + 1) : seat.seat;
+      const prov = document.createElement("span");
+      prov.className = "span-reset";
+      prov.textContent = slash > 0 ? seat.seat.slice(0, slash) : "";
+      head.append(n, name, prov);
+      const rows = (seat.labels || []).map((row) => {
+        const el = document.createElement("div");
+        el.className = "span-row load-row seat-label" + (row.unlabeled ? " unlabeled" : "");
+        const c = document.createElement("span");
+        c.className = "span-pct";
+        c.textContent = row.running;
+        const l = document.createElement("span");
+        l.className = "span-name";
+        l.textContent = row.label;
+        if (row.unlabeled) el.title = "no key label";
+        el.append(c, l);
+        return el;
+      });
+      return [head, ...rows];
+    }));
+  }
+
   function paint(c, s) {
     const r = c.refs;
     const meta = PROVIDERS[s.provider] || { icon: "?", c1: "#6ee7ff", c2: "#a78bfa" };
@@ -423,7 +461,7 @@
       r.valueWrap.hidden = false;
       r.bigVal.textContent = String(s.used || 0);
       r.bigUnit.textContent = "running";
-      renderLabels(r, ex.labels);
+      if (ex.seats) renderSeats(r, ex.seats); else renderLabels(r, ex.labels);
       r.metaPrimary.textContent = (ex.gateways || [])
         .map((g) => g.name + " " + (g.ok ? g.running : "!")).join(" · ");
       r.metaSecondary.textContent = (ex.errors || []).join("; ");

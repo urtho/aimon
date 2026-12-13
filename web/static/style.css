@@ -119,6 +119,14 @@ main { padding: 18px clamp(16px, 4vw, 48px) 40px; }
 .span-name { font-size: 13px; font-weight: 600; color: var(--txt); }
 .span-reset { margin-left: auto; font-size: 12px; color: var(--txt-dim); }
 .load-row.unlabeled .span-pct, .load-row.unlabeled .span-name { color: var(--warn); }
+.seat-row { margin-top: 6px; flex-wrap: nowrap; min-width: 0; }
+.seat-row .span-pct { min-width: 28px; }
+.seat-row .span-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat-row .span-reset { margin-left: 0; flex: none; }
+.seat-row:first-child { margin-top: 0; }
+.seat-label { padding-left: 8px; }
+.seat-label .span-pct { font-size: 15px; min-width: 20px; }
+.seat-label .span-name { font-weight: 500; }
 
 .meta { display: flex; flex-direction: column; gap: 3px; text-align: center; min-height: 32px; margin: 4px 0 2px; }
 .meta-line { font-size: 12px; color: var(--txt-dim); }

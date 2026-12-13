@@ -168,3 +168,61 @@ func TestGomodelConfig(t *testing.T) {
 		t.Fatal("gateway without token accepted")
 	}
 }
+
+func seatCounts(t *testing.T, st model.Status) map[string]map[string]int {
+	t.Helper()
+	rows, ok := st.Extra["seats"].([]map[string]any)
+	if !ok {
+		t.Fatalf("seats extra = %T", st.Extra["seats"])
+	}
+	out := map[string]map[string]int{}
+	for _, r := range rows {
+		m := map[string]int{"=running": r["running"].(int)}
+		for _, l := range r["labels"].([]map[string]any) {
+			m[l["label"].(string)] = l["running"].(int)
+		}
+		out[r["seat"].(string)] = m
+	}
+	return out
+}
+
+// The operator's ask: the labels running on each seat (physical model), across
+// both gateways.
+func TestGomodelLabelsPerSeat(t *testing.T) {
+	etl := fakeGomodel(t, "tok", []string{
+		`request_log.stream {"id":"e1","auth_key_id":"k-alpha","auth_method":"api_key","resolved_model":"gpu-a/big-model","provider_name":"gpu-a"}`,
+		`request_log.updated {"id":"e2","auth_key_id":"k-beta","auth_method":"api_key","resolved_model":"gpu-b/small-model","provider_name":"gpu-b"}`,
+		`request_log.started {"id":"e3","auth_key_id":"k-alpha","auth_method":"api_key"}`,
+	}, nil)
+	defer etl.Close()
+	home := fakeGomodel(t, "tok", []string{
+		`request_log.stream {"id":"h1","auth_key_id":"k-shared","auth_method":"api_key","resolved_model":"gpu-a/big-model","provider_name":"gpu-a"}`,
+		`request_log.updated {"id":"h2","auth_key_id":"k-alpha","auth_method":"api_key","resolved_model":"gpu-a/big-model","provider_name":"gpu-a"}`,
+		// failed over: the seat is the attempt that has not failed, not the first resolved model
+		`request_log.stream {"id":"h3","auth_key_id":"k-gamma","auth_method":"api_key","resolved_model":"gpu-a/big-model","provider_name":"gpu-a","data":{"attempts":[{"provider_name":"gpu-a","model":"gpu-a/big-model","success":false},{"provider_name":"hosted","model":"hosted/fallback-model"}]}}`,
+	}, nil)
+	defer home.Close()
+	p, err := newGomodel(config.Monitor{Label: "gm", Gateways: []config.Gateway{
+		{Name: "etl", URL: etl.URL, Token: "tok"}, {Name: "home", URL: home.URL, Token: "tok"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := p.Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := seatCounts(t, st)
+	want := map[string]map[string]int{
+		"gpu-a/big-model":       {"=running": 3, "alpha": 2, "unlabeled: shared-key": 1},
+		"gpu-b/small-model":     {"=running": 1, "beta": 1, "ops": 1},
+		"hosted/fallback-model": {"=running": 1, "unlabeled: gamma-app": 1},
+		gmNoSeat:                {"=running": 1, "alpha": 1},
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("seats = %v\nwant    %v", got, want)
+	}
+	rows := st.Extra["seats"].([]map[string]any)
+	if rows[0]["seat"] != "gpu-a/big-model" || rows[0]["provider"] != "gpu-a" || rows[len(rows)-1]["seat"] != gmNoSeat {
+		t.Fatalf("seat order/provider = %v", rows)
+	}
+}

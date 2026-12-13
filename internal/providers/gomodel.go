@@ -36,6 +36,12 @@ import (
 // both); "unlabeled: <key name>" for a key without labels; "master-key";
 // "unauthenticated" (no key yet, or refused). Used is the number of distinct
 // requests running.
+//
+// Seats: the same requests grouped by the physical model serving them
+// (provider/model, e.g. a vLLM server), merged across gateways, with the
+// label buckets under each. The seat is the model of the latest attempt that
+// has not failed (a failover moves it), else the resolved model; a request not
+// routed yet has none and counts under gmNoSeat.
 type gomodel struct {
 	label    string
 	gateways []config.Gateway
@@ -51,6 +57,9 @@ const (
 	// gmMaxEventSize: gomodel caps a retained event well below this; a fan-out
 	// event (with bodies) that slips in before the heartbeat can be larger.
 	gmMaxEventSize = 8 << 20
+	// gmNoSeat: a running request with no model yet (just started, or refused
+	// before routing).
+	gmNoSeat = "routing"
 )
 
 type gmKey struct {
@@ -66,10 +75,36 @@ type gmKeyCache struct {
 
 // gmRequest is the part of a live request-log preview aimon reads.
 type gmRequest struct {
-	ID         string `json:"id"`
-	AuthKeyID  string `json:"auth_key_id"`
-	AuthMethod string `json:"auth_method"`
-	UserPath   string `json:"user_path"`
+	ID            string `json:"id"`
+	AuthKeyID     string `json:"auth_key_id"`
+	AuthMethod    string `json:"auth_method"`
+	UserPath      string `json:"user_path"`
+	ResolvedModel string `json:"resolved_model"`
+	ProviderName  string `json:"provider_name"`
+	Data          struct {
+		Attempts []gmAttempt `json:"attempts"`
+	} `json:"data"`
+}
+
+type gmAttempt struct {
+	ProviderName string `json:"provider_name"`
+	Model        string `json:"model"`
+	Success      *bool  `json:"success"`
+}
+
+// seat returns the physical model (provider/model) serving the request and
+// its provider.
+func (r gmRequest) seat() (string, string) {
+	for i := len(r.Data.Attempts) - 1; i >= 0; i-- {
+		a := r.Data.Attempts[i]
+		if a.Model != "" && (a.Success == nil || *a.Success) {
+			return a.Model, a.ProviderName
+		}
+	}
+	if r.ResolvedModel != "" {
+		return r.ResolvedModel, r.ProviderName
+	}
+	return gmNoSeat, ""
 }
 
 type gmEvent struct {
@@ -111,7 +146,14 @@ type gmGatewayResult struct {
 	name     string
 	running  int
 	byBucket map[string]int
+	seats    map[string]*gmSeat
 	err      error
+}
+
+type gmSeat struct {
+	provider string
+	running  int
+	byBucket map[string]int
 }
 
 func (g *gomodel) Fetch(ctx context.Context) (model.Status, error) {
@@ -127,6 +169,7 @@ func (g *gomodel) Fetch(ctx context.Context) (model.Status, error) {
 
 	total := 0
 	buckets := map[string]int{}
+	seats := map[string]*gmSeat{}
 	gateways := make([]map[string]any, 0, len(results))
 	var errs []string
 	for _, r := range results {
@@ -140,6 +183,17 @@ func (g *gomodel) Fetch(ctx context.Context) (model.Status, error) {
 		for b, n := range r.byBucket {
 			buckets[b] += n
 		}
+		for name, s := range r.seats {
+			all := seats[name]
+			if all == nil {
+				all = &gmSeat{provider: s.provider, byBucket: map[string]int{}}
+				seats[name] = all
+			}
+			all.running += s.running
+			for b, n := range s.byBucket {
+				all.byBucket[b] += n
+			}
+		}
 	}
 	if len(errs) == len(results) {
 		return st, errors.New(strings.Join(errs, "; "))
@@ -148,6 +202,7 @@ func (g *gomodel) Fetch(ctx context.Context) (model.Status, error) {
 	st.OK = true
 	st.Used = fptr(float64(total))
 	st.Extra["labels"] = sortedBuckets(buckets)
+	st.Extra["seats"] = sortedSeats(seats)
 	st.Extra["gateways"] = gateways
 	if len(errs) > 0 {
 		st.Extra["errors"] = errs
@@ -156,7 +211,7 @@ func (g *gomodel) Fetch(ctx context.Context) (model.Status, error) {
 }
 
 func (g *gomodel) fetchGateway(ctx context.Context, gw config.Gateway) gmGatewayResult {
-	res := gmGatewayResult{name: gw.Name, byBucket: map[string]int{}}
+	res := gmGatewayResult{name: gw.Name, byBucket: map[string]int{}, seats: map[string]*gmSeat{}}
 	reqs, err := g.readInFlight(ctx, gw)
 	if err != nil {
 		res.err = err
@@ -169,8 +224,16 @@ func (g *gomodel) fetchGateway(ctx context.Context, gw config.Gateway) gmGateway
 	}
 	res.running = len(reqs)
 	for _, r := range reqs {
+		name, provider := r.seat()
+		s := res.seats[name]
+		if s == nil {
+			s = &gmSeat{provider: provider, byBucket: map[string]int{}}
+			res.seats[name] = s
+		}
+		s.running++
 		for _, b := range gmBuckets(r, keys) {
 			res.byBucket[b]++
+			s.byBucket[b]++
 		}
 	}
 	return res
@@ -311,6 +374,34 @@ func sortedBuckets(m map[string]int) []map[string]any {
 			"label":     n,
 			"running":   m[n],
 			"unlabeled": strings.HasPrefix(n, "unlabeled: ") || n == "master-key" || n == "unauthenticated",
+		}
+	}
+	return out
+}
+
+// sortedSeats: busiest seat first, then by name; gmNoSeat last.
+func sortedSeats(m map[string]*gmSeat) []map[string]any {
+	names := make([]string, 0, len(m))
+	for n := range m {
+		names = append(names, n)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		a, b := names[i], names[j]
+		if (a == gmNoSeat) != (b == gmNoSeat) {
+			return b == gmNoSeat
+		}
+		if m[a].running != m[b].running {
+			return m[a].running > m[b].running
+		}
+		return a < b
+	})
+	out := make([]map[string]any, len(names))
+	for i, n := range names {
+		out[i] = map[string]any{
+			"seat":     n,
+			"provider": m[n].provider,
+			"running":  m[n].running,
+			"labels":   sortedBuckets(m[n].byBucket),
 		}
 	}
 	return out
