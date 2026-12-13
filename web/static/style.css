@@ -118,6 +118,7 @@ main { padding: 18px clamp(16px, 4vw, 48px) 40px; }
 .span-pct.over { color: var(--err); }
 .span-name { font-size: 13px; font-weight: 600; color: var(--txt); }
 .span-reset { margin-left: auto; font-size: 12px; color: var(--txt-dim); }
+.load-row.unlabeled .span-pct, .load-row.unlabeled .span-name { color: var(--warn); }
 
 .meta { display: flex; flex-direction: column; gap: 3px; text-align: center; min-height: 32px; margin: 4px 0 2px; }
 .meta-line { font-size: 12px; color: var(--txt-dim); }

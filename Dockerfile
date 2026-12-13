@@ -2,7 +2,7 @@
 
 # ---- builder ----------------------------------------------------------------
 # Pinned to match the `go` directive in go.mod exactly.
-FROM golang:1.25.11 AS builder
+FROM golang:1.27.1 AS builder
 
 WORKDIR /src
 

@@ -155,11 +155,13 @@ func filterStatuses(list []model.Status, provider, label, kind string) []model.S
 	wantProv := csvSet(provider)
 	wantLabel := csvSet(label)
 	wantKind := csvSet(kind)
-	if len(wantProv) == 0 && len(wantLabel) == 0 && len(wantKind) == 0 {
-		return list
-	}
 	out := make([]model.Status, 0, len(list))
 	for _, st := range list {
+		// The bar is about quota and credit left: a load monitor (gomodel
+		// requests running) shows only when asked for with kind=load.
+		if len(wantKind) == 0 && st.Kind == model.KindLoad {
+			continue
+		}
 		if len(wantProv) > 0 {
 			if _, ok := wantProv[strings.ToLower(st.Provider)]; !ok {
 				continue

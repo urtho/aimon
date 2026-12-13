@@ -83,6 +83,19 @@ monitors:
     label: "Antigravity"
     # usage_url: "http://127.0.0.1:8791/api/v1/agy-usage"
 
+  # gomodel: requests running right now, one row per key label;
+  # "unlabeled: <key>", "master-key" and "unauthenticated" rows show requests
+  # no label covers. Each poll briefly opens the gateway's live log stream (its
+  # replay is the requests in flight) through a GET-only reader face that swaps
+  # its own token for the master key; the master key never reaches aimon.
+  - provider: gomodel
+    label: "gomodel running"
+    poll_interval: 15s
+    gateways:
+      - name: main
+        url: "http://gomodel-reader.internal:4013"
+        token: "${GOMODEL_LIVE_RO_TOKEN}"
+
   # --- Prepaid credit balances (fully supported) ---------------------------
   - provider: openrouter
     label: "OpenRouter"

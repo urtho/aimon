@@ -7,6 +7,7 @@ const (
 	KindCredit       = "credit"       // prepaid balance that draws down (DeepSeek, OpenRouter)
 	KindCost         = "cost"         // accrued spend over a window (Anthropic Admin cost report)
 	KindSubscription = "subscription" // plan usage against rate limits (Claude, OpenAI, x.ai)
+	KindLoad         = "load"         // work in progress right now (gomodel requests running per label)
 )
 
 // Status is the normalized snapshot of a single monitored account at a point

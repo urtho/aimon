@@ -512,3 +512,16 @@ func windowsJSON(t *testing.T, w []waybarWindow) string {
 	}
 	return string(b)
 }
+
+func TestFilterStatusesHidesLoadUnlessAsked(t *testing.T) {
+	list := []model.Status{
+		{Provider: "claude", Label: "Claude", Kind: model.KindSubscription},
+		{Provider: "gomodel", Label: "gomodel", Kind: model.KindLoad},
+	}
+	if got := filterStatuses(list, "", "", ""); len(got) != 1 || got[0].Provider != "claude" {
+		t.Fatalf("default = %+v, want only claude", got)
+	}
+	if got := filterStatuses(list, "", "", "load"); len(got) != 1 || got[0].Provider != "gomodel" {
+		t.Fatalf("kind=load = %+v, want gomodel", got)
+	}
+}

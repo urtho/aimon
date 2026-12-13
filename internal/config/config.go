@@ -76,6 +76,18 @@ type Monitor struct {
 	AuthorizeURL string `yaml:"authorize_url"` // override the OAuth authorize endpoint
 	TokenURL     string `yaml:"token_url"`     // override the OAuth token endpoint
 	BaseURL      string `yaml:"base_url"`      // override the API base (testing / proxies)
+
+	// gomodel: requests running per label, one entry per gateway.
+	Gateways []Gateway `yaml:"gateways"`
+}
+
+// Gateway is one gomodel instance aimon reads the in-flight requests from:
+// url is the base of a reader face that passes GET /admin/live/logs and
+// GET /admin/auth-keys, token its bearer.
+type Gateway struct {
+	Name  string `yaml:"name"`
+	URL   string `yaml:"url"`
+	Token string `yaml:"token"`
 }
 
 // IsEnabled reports whether the monitor should be polled (default true).

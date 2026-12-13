@@ -11,6 +11,7 @@
     openai:     { icon: "AI", c1: "#10a37f", c2: "#34d399" },
     xai:        { icon: "𝕏",  c1: "#cbd5e1", c2: "#7c8aa3" },
     antigravity: { icon: "AG", c1: "#8ab4f8", c2: "#4c6fb3" },
+    gomodel:    { icon: "GM", c1: "#a78bfa", c2: "#6ee7ff" },
   };
 
   const cardsEl = document.getElementById("cards");
@@ -309,6 +310,36 @@
     }));
   }
 
+  // One row per request label: count, then the label. Requests with no key
+  // label (unlabeled keys, master key, unauthenticated) are flagged.
+  function renderLabels(r, rows) {
+    if (!rows || !rows.length) {
+      r.spans.hidden = false;
+      const idle = document.createElement("div");
+      idle.className = "span-row";
+      const name = document.createElement("span");
+      name.className = "span-reset";
+      name.textContent = "nothing running";
+      idle.append(name);
+      r.spans.replaceChildren(idle);
+      return;
+    }
+    r.spans.hidden = false;
+    r.spans.replaceChildren(...rows.map((row) => {
+      const el = document.createElement("div");
+      el.className = "span-row load-row" + (row.unlabeled ? " unlabeled" : "");
+      const n = document.createElement("span");
+      n.className = "span-pct";
+      n.textContent = row.running;
+      const name = document.createElement("span");
+      name.className = "span-name";
+      name.textContent = row.label;
+      if (row.unlabeled) el.title = "no key label";
+      el.append(n, name);
+      return el;
+    }));
+  }
+
   function paint(c, s) {
     const r = c.refs;
     const meta = PROVIDERS[s.provider] || { icon: "?", c1: "#6ee7ff", c2: "#a78bfa" };
@@ -383,6 +414,25 @@
         r.metaSecondary.textContent = s.extra && s.extra.usage === "unavailable" ? "usage n/a" : "";
       }
       c.value = NaN;
+      return;
+    }
+
+    // --- load: requests running now, one row per label ---
+    if (s.kind === "load") {
+      const ex = s.extra || {};
+      r.valueWrap.hidden = false;
+      r.bigVal.textContent = String(s.used || 0);
+      r.bigUnit.textContent = "running";
+      renderLabels(r, ex.labels);
+      r.metaPrimary.textContent = (ex.gateways || [])
+        .map((g) => g.name + " " + (g.ok ? g.running : "!")).join(" · ");
+      r.metaSecondary.textContent = (ex.errors || []).join("; ");
+      if (ex.errors && ex.errors.length) {
+        c.root.classList.add("state-warn");
+        r.dot.className = "status-dot warn";
+        r.dot.title = ex.errors.join("; ");
+      }
+      c.value = s.used || 0;
       return;
     }
 

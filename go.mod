@@ -1,8 +1,9 @@
 module github.com/algonode/aimon
 
-go 1.25.11
+go 1.26
 
 require (
+	github.com/tmaxmax/go-sse v0.12.0
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.52.0
 )
