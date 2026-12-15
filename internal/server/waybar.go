@@ -80,6 +80,10 @@ const (
 	// values: anything shorter (5h session) is the short value, weekly and
 	// longer (Grok's monthly cycle) the long one.
 	waybarLongWindow int64 = 7 * 24 * 3600
+
+	// waybarLowPct: with less than this % left in a window, the bar shows the
+	// time until it resets instead of percents.
+	waybarLowPct = 2
 )
 
 var waybarClassRank = map[string]int{
@@ -118,7 +122,8 @@ var waybarIcons = map[string]string{
 
 // GET /api/waybar — Waybar custom-module JSON for the latest snapshots.
 // A subscription's compact text shows quota left in its short and long windows
-// ("C 82%/63%"), each value colored by that window's own pace. Its class,
+// ("C 82%/63%"), each value colored by that window's own pace, or the time to the
+// reset ("C 78h:05m") once either window is under 2%. Its class,
 // percentage and tooltip cover every timed window, so percentage is whichever
 // has the least left. Optional filters: provider, label, kind (comma-separated,
 // case-insensitive).
@@ -227,7 +232,7 @@ func formatWaybar(list []model.Status, icons map[string]string, now time.Time) w
 			icon = providerIcon(st.Provider)
 		}
 		vals := subscriptionValues(st, pct, now)
-		shown := barShown(vals)
+		shown := barShown(vals, now)
 		text := compactText(st, icon, shown)
 		detail := monitorDetail(st, now)
 		pace, _ := barPace(st, now)
@@ -424,6 +429,14 @@ type barValue struct {
 	class string
 	group string
 	win   waybarWindow // window, reset, linear left, delta (gadgets only)
+	wait  string       // time to the reset, shown instead of pct (see barShown)
+}
+
+func (v barValue) text() string {
+	if v.wait != "" {
+		return v.wait
+	}
+	return fmt.Sprintf("%d%%", v.pct)
 }
 
 // subscriptionValues returns the percents a healthy subscription shows: short
@@ -448,25 +461,44 @@ func subscriptionValues(s model.Status, pct *int, now time.Time) []barValue {
 		if left, ok := tightestRemaining(group); ok {
 			p := *clampPctPtr(int(math.Round(left)))
 			pace, _ := model.Status{OK: true, Spans: group}.WorstPace(now)
-			out = append(out, barValue{p, valueClass(p, pace), [2]string{"short", "long"}[i], groupDetail(group, p, now)})
+			out = append(out, barValue{p, valueClass(p, pace), [2]string{"short", "long"}[i], groupDetail(group, p, now), ""})
 		}
 	}
 	if len(out) == 0 && pct != nil {
-		out = append(out, barValue{*pct, valueClass(*pct, ""), "balance", waybarWindow{}})
+		out = append(out, barValue{*pct, valueClass(*pct, ""), "balance", waybarWindow{}, ""})
 	}
 	return out
 }
 
-// barShown is what the bar text shows: a drained window (0% left) blocks the
-// subscription whatever the other window holds, so it collapses to one red
-// 0% instead of "100%/0%". Windows (gadgets) keep every value.
-func barShown(vals []barValue) []barValue {
+// barShown is what the bar text shows. A window under waybarLowPct blocks the
+// subscription whatever the other one holds, so the token collapses to the time
+// until it resets ("78h:05m") instead of "100%/1%"; with both windows that low,
+// the later reset counts. A drained window with no known reset collapses to one
+// red 0%. Windows (gadgets) keep every value.
+func barShown(vals []barValue, now time.Time) []barValue {
+	var low *barValue
+	for i, v := range vals {
+		if v.pct < waybarLowPct && v.win.ResetAt > 0 && (low == nil || v.win.ResetAt > low.win.ResetAt) {
+			low = &vals[i]
+		}
+	}
+	if low != nil {
+		v := *low
+		v.wait = fmtHoursMinutes(v.win.ResetAt - now.Unix())
+		return []barValue{v}
+	}
 	for _, v := range vals {
 		if v.pct == 0 {
 			return []barValue{v}
 		}
 	}
 	return vals
+}
+
+// fmtHoursMinutes is "00h:00m"; hours run past 24 ("125h:30m").
+func fmtHoursMinutes(sec int64) string {
+	sec = max(0, sec)
+	return fmt.Sprintf("%02dh:%02dm", sec/3600, sec%3600/60)
 }
 
 func windowsOf(vals []barValue) []waybarWindow {
@@ -542,7 +574,7 @@ func compactMarkup(text, icon string, vals []barValue, class string) string {
 		if i > 0 {
 			b.WriteString(colorize("/", waybarColorNeutral))
 		}
-		b.WriteString(colorize(fmt.Sprintf("%d%%", v.pct), v.class))
+		b.WriteString(colorize(v.text(), v.class))
 	}
 	return b.String()
 }
@@ -559,7 +591,7 @@ func compactText(s model.Status, icon string, vals []barValue) string {
 		if len(vals) > 0 {
 			parts := make([]string, len(vals))
 			for i, v := range vals {
-				parts[i] = fmt.Sprintf("%d%%", v.pct)
+				parts[i] = v.text()
 			}
 			return icon + " " + strings.Join(parts, "/")
 		}
