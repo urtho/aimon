@@ -123,7 +123,7 @@ var waybarIcons = map[string]string{
 // GET /api/waybar — Waybar custom-module JSON for the latest snapshots.
 // A subscription's compact text shows quota left in its short and long windows
 // ("C 82%/63%"), each value colored by that window's own pace, or the time to the
-// reset ("C 78:05") once either window is under 2%. Its class,
+// reset ("C 01:40", "C 78h") once either window is under 2%. Its class,
 // percentage and tooltip cover every timed window, so percentage is whichever
 // has the least left. Optional filters: provider, label, kind (comma-separated,
 // case-insensitive).
@@ -472,7 +472,7 @@ func subscriptionValues(s model.Status, pct *int, now time.Time) []barValue {
 
 // barShown is what the bar text shows. A window under waybarLowPct blocks the
 // subscription whatever the other one holds, so the token collapses to the time
-// until it resets ("78:05") instead of "100%/1%"; with both windows that low,
+// until it resets ("01:40", "78h") instead of "100%/1%"; with both windows that low,
 // the later reset counts. A drained window with no known reset collapses to one
 // red 0%. Windows (gadgets) keep every value.
 func barShown(vals []barValue, now time.Time) []barValue {
@@ -484,7 +484,7 @@ func barShown(vals []barValue, now time.Time) []barValue {
 	}
 	if low != nil {
 		v := *low
-		v.wait = fmtHoursMinutes(v.win.ResetAt - now.Unix())
+		v.wait = fmtWait(v.win.ResetAt - now.Unix())
 		return []barValue{v}
 	}
 	for _, v := range vals {
@@ -495,9 +495,12 @@ func barShown(vals []barValue, now time.Time) []barValue {
 	return vals
 }
 
-// fmtHoursMinutes is "hh:mm"; hours run past 24 ("125:30").
-func fmtHoursMinutes(sec int64) string {
+// fmtWait is "hh:mm" under 24 hours and whole hours ("78h") from there up.
+func fmtWait(sec int64) string {
 	sec = max(0, sec)
+	if sec >= 24*3600 {
+		return fmt.Sprintf("%dh", sec/3600)
+	}
 	return fmt.Sprintf("%02d:%02d", sec/3600, sec%3600/60)
 }
 
