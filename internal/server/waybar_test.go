@@ -158,14 +158,14 @@ func TestFormatWaybarValueColors(t *testing.T) {
 		{"short over, long below", []model.Span{session(40), week(10)}, "C 60%/90%", red + "60%" + end + slash + green + "90%" + end},
 		{"100% is green", []model.Span{session(0), week(50)}, "C 100%/50%", green + "100%" + end + slash + amber + "50%" + end},
 		{"100% with no reset known is green", []model.Span{{Name: "5h", Duration: 5 * 3600}, week(50)}, "C 100%/50%", green + "100%" + end + slash + amber + "50%" + end},
-		{"drained long window shows its reset", []model.Span{session(10), weekNearlyOver}, "C 01h:40m", red + "01h:40m" + end},
-		{"fresh session does not hide a drained week", []model.Span{session(0), week(100)}, "C 84h:00m", red + "84h:00m" + end},
-		{"drained session shows its reset", []model.Span{session(100), week(10)}, "C 04h:00m", red + "04h:00m" + end},
-		{"1% week shows its reset", []model.Span{session(0), week(99)}, "C 84h:00m", red + "84h:00m" + end},
-		{"1% session shows its reset", []model.Span{session(99), week(10)}, "C 04h:00m", red + "04h:00m" + end},
+		{"drained long window shows its reset", []model.Span{session(10), weekNearlyOver}, "C 01:40", red + "01:40" + end},
+		{"fresh session does not hide a drained week", []model.Span{session(0), week(100)}, "C 84:00", red + "84:00" + end},
+		{"drained session shows its reset", []model.Span{session(100), week(10)}, "C 04:00", red + "04:00" + end},
+		{"1% week shows its reset", []model.Span{session(0), week(99)}, "C 84:00", red + "84:00" + end},
+		{"1% session shows its reset", []model.Span{session(99), week(10)}, "C 04:00", red + "04:00" + end},
 		{"2% still shows percents", []model.Span{session(0), week(98)}, "C 100%/2%", green + "100%" + end + slash + red + "2%" + end},
-		{"both low: the later reset", []model.Span{session(100), week(99)}, "C 84h:00m", red + "84h:00m" + end},
-		{"both low: the session may reset last", []model.Span{session(99), weekNearlyOver}, "C 04h:00m", red + "04h:00m" + end},
+		{"both low: the later reset", []model.Span{session(100), week(99)}, "C 84:00", red + "84:00" + end},
+		{"both low: the session may reset last", []model.Span{session(99), weekNearlyOver}, "C 04:00", red + "04:00" + end},
 		{"drained with no reset known shows one red 0%", []model.Span{session(10), {Name: "1w", Used: 100, Duration: 7 * 24 * 3600}}, "C 0%", red + "0%" + end},
 		{"no pace stays uncolored", []model.Span{{Name: "5h", Used: 30, Duration: 5 * 3600}, week(50)}, "C 70%/50%", "70%" + slash + amber + "50%" + end},
 		{"long window only", []model.Span{week(50)}, "C 50%", amber + "50%" + end},
@@ -196,8 +196,8 @@ func TestFormatWaybarDrainedKeepsWindows(t *testing.T) {
 		},
 	}}, nil, now)
 	m := got.Monitors[0]
-	if m.Text != "C 72h:00m" {
-		t.Errorf("text = %q, want %q", m.Text, "C 72h:00m")
+	if m.Text != "C 72:00" {
+		t.Errorf("text = %q, want %q", m.Text, "C 72:00")
 	}
 	if len(m.Windows) != 2 || m.Windows[0].Left != 100 || m.Windows[1].Left != 0 {
 		t.Errorf("windows = %+v, want short 100 and long 0", m.Windows)
